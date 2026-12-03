@@ -14,7 +14,7 @@ ADMIN_PASSWORD = "请在 Cloudflare Secrets 中设置"
 [[d1_databases]]
 binding = "DB"
 database_name = "ad-research-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "9eb5586f-2740-4beb-b86b-e87a4923a613"
 
 [[r2_buckets]]
 binding = "IMAGES"
