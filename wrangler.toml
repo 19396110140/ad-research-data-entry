@@ -1,0 +1,21 @@
+name = "ad-research-data-entry"
+main = "worker.js"
+compatibility_date = "2026-12-03"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[vars]
+APP_NAME = "AD分期不匹配研究"
+ADMIN_PASSWORD = "请在 Cloudflare Secrets 中设置"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ad-research-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "ad-research-images"
