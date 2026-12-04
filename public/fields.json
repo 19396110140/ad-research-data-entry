@@ -1,0 +1,777 @@
+[
+  {
+    "title": "本院患者主表",
+    "fields": [
+      {
+        "label": "研究编号",
+        "key": "id",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "姓名",
+        "key": "name",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "来源中心",
+        "key": "s1_c",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "研究基线日期",
+        "key": "baseline",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "年龄（岁）",
+        "key": "age",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "性别",
+        "key": "sex",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "正规教育年限（年）",
+        "key": "s1_g",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "APOE基因型",
+        "key": "apoe",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "APOE ε4携带状态",
+        "key": "s1_i",
+        "format": "0/1",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "认知评估日期",
+        "key": "s1_j",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "CDR全局评分",
+        "key": "cdr",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "认知变化类型",
+        "key": "s1_l",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "日常功能独立性",
+        "key": "s1_m",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "基线用药/治疗摘要",
+        "key": "s1_n",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "抗Aβ单抗首次治疗日期",
+        "key": "s1_o",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "抗Aβ单抗与资料时序",
+        "key": "s1_p",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "高血压",
+        "key": "hypertension",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "糖尿病",
+        "key": "diabetes",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "血脂异常",
+        "key": "dyslipidemia",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "心血管病",
+        "key": "s1_t",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "脑血管病",
+        "key": "s1_u",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "VBS总分",
+        "key": "s1_v",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "MRI采集日期",
+        "key": "mriDate",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "MRI符合入组要求",
+        "key": "s1_x",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "MRI质控备注",
+        "key": "s1_y",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "MRI与认知间隔（天）",
+        "key": "s1_z",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "CSVD最终总分",
+        "key": "s1_aa",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "最终临床分期",
+        "key": "clinicalFinal",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "最终生物学分期",
+        "key": "bioFinal",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "分期不匹配（二分类）",
+        "key": "mismatch",
+        "format": "0/1",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "分期关系（三分类）",
+        "key": "relation",
+        "format": "自动公式",
+        "hint": "0匹配；1临床分期较重；2生物学分期较重"
+      },
+      {
+        "label": "影像-认知时间窗核查",
+        "key": "s1_af",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "排除项汇总",
+        "key": "s1_ag",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "筛查结论",
+        "key": "s1_ah",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "排除或待核实原因",
+        "key": "s1_ai",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "有用药或治疗记录（原表）",
+        "key": "s1_aj",
+        "format": "手工录入/原始迁移",
+        "hint": "完整保留原表0/1记录"
+      }
+    ]
+  },
+  {
+    "title": "本院分期与CSVD双人评估",
+    "fields": [
+      {
+        "label": "研究编号",
+        "key": "id",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "姓名",
+        "key": "name",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "认知评估日期",
+        "key": "s2_c",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "CDR全局评分",
+        "key": "s2_d",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "临床分期·评估者1",
+        "key": "s2_e",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "临床分期·评估者2",
+        "key": "s2_f",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "临床初判一致性",
+        "key": "s2_g",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "临床第三人复核",
+        "key": "s2_h",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "最终临床分期",
+        "key": "s2_i",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "Aβ-PET采集日期",
+        "key": "s2_j",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "Aβ-PET复核结果",
+        "key": "s2_k",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "Aβ-PET与认知间隔（天）",
+        "key": "s2_l",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "tau-PET采集日期",
+        "key": "s2_m",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "tau-PET与认知间隔（天）",
+        "key": "s2_n",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "生物学分期·评估者1",
+        "key": "s2_o",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "生物学分期·评估者2",
+        "key": "s2_p",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "生物学初判一致性",
+        "key": "s2_q",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "生物学第三人复核",
+        "key": "s2_r",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "最终生物学分期",
+        "key": "s2_s",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "分期组合标签",
+        "key": "s2_t",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "分期关系（三分类）",
+        "key": "s2_u",
+        "format": "自动公式",
+        "hint": "0匹配；1临床分期较重；2生物学分期较重"
+      },
+      {
+        "label": "分期不匹配（二分类）",
+        "key": "s2_v",
+        "format": "0/1",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "CSVD阅片状态",
+        "key": "s2_w",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "CSVD评估者1总分",
+        "key": "s2_x",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "CSVD评估者2总分",
+        "key": "s2_y",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "CSVD初判一致性",
+        "key": "s2_z",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "CSVD第三人复核总分",
+        "key": "s2_aa",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "Fazekas脑室旁（0–3）",
+        "key": "s2_ab",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "Fazekas深部（0–3）",
+        "key": "s2_ac",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "WMH达标（0/1）",
+        "key": "s2_ad",
+        "format": "0/1",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "基底节EPVS>10（0/1）",
+        "key": "s2_ae",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "腔隙性梗死≥1（0/1）",
+        "key": "s2_af",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "SWI脑微出血≥1（0/1）",
+        "key": "s2_ag",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "最终CSVD总分",
+        "key": "s2_ah",
+        "format": "自动公式",
+        "hint": "可评分且4条目完整时求和，否则留空"
+      },
+      {
+        "label": "CSVD阅片备注",
+        "key": "s2_ai",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      }
+    ]
+  },
+  {
+    "title": "排除标准核查",
+    "fields": [
+      {
+        "label": "研究编号",
+        "key": "id",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "姓名",
+        "key": "name",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "混合性痴呆伴血管性认知障碍",
+        "key": "s3_c",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "合并脑肿瘤",
+        "key": "s3_d",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "既往严重颅脑外伤",
+        "key": "s3_e",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "其他影响认知疾病",
+        "key": "s3_f",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "其他疾病说明",
+        "key": "s3_g",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "中重度焦虑",
+        "key": "s3_h",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "中重度抑郁",
+        "key": "s3_i",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "是否存在排除项",
+        "key": "s3_j",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      }
+    ]
+  },
+  {
+    "title": "补充临床资料",
+    "fields": [
+      {
+        "label": "研究编号",
+        "key": "id",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "姓名",
+        "key": "name",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "身高（cm）",
+        "key": "s4_c",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "体重（kg）",
+        "key": "s4_d",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "BMI",
+        "key": "s4_e",
+        "format": "自动公式",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "MMSE评估日期",
+        "key": "s4_f",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "MMSE总分",
+        "key": "mmse",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "MoCA评估日期",
+        "key": "s4_h",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "MoCA总分",
+        "key": "moca",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "基线血检采样日期",
+        "key": "s4_k",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "血红蛋白",
+        "key": "s4_l",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "空腹血糖",
+        "key": "s4_m",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "糖化血红蛋白",
+        "key": "s4_n",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "总胆固醇",
+        "key": "s4_o",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "LDL-C",
+        "key": "s4_p",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "HDL-C",
+        "key": "s4_q",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "甘油三酯",
+        "key": "s4_r",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "肌酐",
+        "key": "s4_s",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "同型半胱氨酸",
+        "key": "hcy",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "备注",
+        "key": "note",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      }
+    ]
+  },
+  {
+    "title": "ADNI外部验证",
+    "fields": [
+      {
+        "label": "受试者编号（RID/PTID）",
+        "key": "s5_a",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "访视代码（VISCODE）",
+        "key": "s5_b",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "年龄（岁）",
+        "key": "s5_c",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "性别",
+        "key": "s5_d",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "受教育年限（年）",
+        "key": "s5_e",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "APOE基因型",
+        "key": "s5_f",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "APOE ε4携带状态",
+        "key": "s5_g",
+        "format": "0/1",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "认知评估日期",
+        "key": "s5_h",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "CDR全局评分",
+        "key": "s5_i",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "最终临床分期（1–6）",
+        "key": "s5_j",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "Aβ-PET采集日期",
+        "key": "s5_k",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "Aβ-PET结果",
+        "key": "s5_l",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "tau-PET采集日期",
+        "key": "s5_m",
+        "format": "日期 YYYY-MM-DD",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "tau-PET定量指标/SUVR",
+        "key": "s5_n",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "生物学分期（A–D）",
+        "key": "s5_o",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "分期关系（三分类）",
+        "key": "s5_p",
+        "format": "自动公式",
+        "hint": "0匹配；1临床分期较重；2生物学分期较重"
+      },
+      {
+        "label": "分期不匹配（二分类）",
+        "key": "s5_q",
+        "format": "0/1",
+        "hint": "公式自动计算"
+      },
+      {
+        "label": "高血压",
+        "key": "s5_r",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "糖尿病",
+        "key": "s5_s",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "血脂异常",
+        "key": "s5_t",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "心血管病",
+        "key": "s5_u",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "脑血管病",
+        "key": "s5_v",
+        "format": "0/1",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "WMH体积或Fazekas",
+        "key": "s5_w",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      },
+      {
+        "label": "变量映射备注",
+        "key": "s5_x",
+        "format": "手工录入",
+        "hint": "缺失留空；按字段含义录入"
+      }
+    ]
+  }
+]

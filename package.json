@@ -1,0 +1,17 @@
+{
+  "name": "ad-study-case-manager",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs && node --check worker.js && node --check spreadsheet.mjs && node --check public/app.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "sharp": "0.35.6"
+  }
+}

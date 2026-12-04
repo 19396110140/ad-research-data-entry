@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+data
+.env
+*.sqlite*
+*.db
+*.xlsx
+*.csv
+*.zip
