@@ -441,7 +441,12 @@
             <button id="btnPrevMod" class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition">
               <i data-lucide="chevron-left" class="w-4 h-4"></i>上一模块
             </button>
-            <span id="modStepLabel" class="text-xs text-slate-400 font-medium">模块 1 / 8</span>
+            <div class="flex items-center gap-2">
+              <span id="modStepLabel" class="text-xs text-slate-400 font-medium">模块 1 / 8</span>
+              <button id="btnSaveHospitalPage" class="px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>保存当前页
+              </button>
+            </div>
             <button id="btnNextMod" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
               下一模块<i data-lucide="chevron-right" class="w-4 h-4"></i>
             </button>
@@ -476,9 +481,14 @@
                 <p id="adniHeaderMeta" class="text-xs text-slate-500 mt-0.5"></p>
               </div>
             </div>
-            <button id="btnDeleteAdni" class="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition self-end sm:self-center" title="删除此 ADNI 记录">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
+            <div class="flex items-center gap-2 self-end sm:self-center">
+              <button id="btnSaveAdniPage" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>保存当前页
+              </button>
+              <button id="btnDeleteAdni" class="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition" title="删除此 ADNI 记录">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
           </div>
 
           <div id="adniFormContainer" class="card-panel p-4 sm:p-6 space-y-6"></div>
@@ -1250,7 +1260,8 @@
       cloud: {
         enabled: false,
         syncing: 0,
-        lastSyncedAt: null
+        lastSyncedAt: null,
+        lastError: null
       }
     };
 
@@ -1287,11 +1298,16 @@
     async function loadFromCloud(silent = false) {
       try {
         const res = await fetch('/api/cases', { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          let detail = '';
+          try { detail = (await res.clone().json())?.error || ''; } catch (_) {}
+          throw new Error('HTTP ' + res.status + (detail ? '：' + detail : ''));
+        }
         const json = await res.json();
         if (!json || !json.ok) throw new Error(json?.error || 'API invalid');
 
         state.cloud.enabled = true;
+        state.cloud.lastError = null;
         const cloudHosp = (json.hospital || []).map(r => Object.assign(createEmptyHospitalCase(), r, {
           flags: Array.isArray(r.flags) ? r.flags : [],
           images: Array.isArray(r.images) ? r.images : [],
@@ -1326,7 +1342,9 @@
         return true;
       } catch (e) {
         state.cloud.enabled = false;
-        updateSyncIndicator('idle', '本地离线模式（自动保存）');
+        state.cloud.lastError = e.message || String(e);
+        updateSyncIndicator('error', '云端不可用：' + state.cloud.lastError);
+        if (!silent) showToast('云端同步失败：' + state.cloud.lastError, true);
         return false;
       }
     }
@@ -1351,16 +1369,18 @@
           const json = await res.json();
           if (!res.ok || !json.ok) throw new Error(json?.error || '保存失败');
           state.cloud.lastSyncedAt = new Date();
+          state.cloud.lastError = null;
           state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
           if (state.cloud.syncing === 0) updateSyncIndicator('idle', '已实时同步至 D1 云端');
         } catch (err) {
           state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
-          updateSyncIndicator('error');
+          updateSyncIndicator('error', '云端保存失败：' + (err.message || String(err)));
         }
       };
 
-      if (immediate) doSave();
-      else cloudSaveTimers[key] = setTimeout(doSave, 600);
+      if (immediate) return doSave();
+      cloudSaveTimers[key] = setTimeout(doSave, 600);
+      return Promise.resolve();
     }
 
     async function cloudBatchSave(items) {
@@ -1381,7 +1401,7 @@
         if (state.cloud.syncing === 0) updateSyncIndicator('idle', '已实时同步至 D1 云端');
       } catch (err) {
         state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
-        updateSyncIndicator('error');
+        updateSyncIndicator('error', '云端批量同步失败：' + (err.message || String(err)));
         showToast('云端批量同步失败：' + (err.message || ''), true);
       }
     }
@@ -1551,6 +1571,26 @@
 
       const dirtyEl = document.getElementById('exportDirtyBadge');
       if (dirtyEl) { dirtyEl.classList.toggle('hidden', !state.hasUnsavedExport); dirtyEl.classList.toggle('sm:inline-flex', state.hasUnsavedExport); }
+    }
+
+    async function saveCurrentPage() {
+      const isAdni = state.mainView === 'adni';
+      const rec = isAdni ? getActiveAdni() : getActiveHospital();
+      if (!rec) return;
+      if (rec.isDemo) rec.isDemo = false;
+      saveLocalCacheOnly();
+      if (!state.cloud.enabled) {
+        updateSyncIndicator('idle', '已保存到本设备（当前未连接云端）');
+        showToast('已保存到本设备；云端未连接，请检查 Pages/D1 配置', true);
+        return;
+      }
+      updateSyncIndicator('syncing', '正在保存到 Cloudflare D1...');
+      if (isAdni) await scheduleCloudCaseSave(rec, 'adni', true);
+      else await scheduleCloudCaseSave(rec, 'hospital', true);
+      if (state.cloud.syncing === 0 && state.cloud.lastError == null) {
+        updateSyncIndicator('idle', '已保存到 Cloudflare D1');
+        showToast('当前页面已保存并同步到云端');
+      }
     }
 
     function markExportedClean() {
@@ -3467,6 +3507,13 @@
       document.getElementById('btnNextMod').addEventListener('click', () => {
         const i = MODULE_ORDER.indexOf(state.activeModule);
         if (i < MODULE_ORDER.length - 1) { state.activeModule = MODULE_ORDER[i + 1]; renderHospitalView(); if (window.lucide) window.lucide.createIcons(); if (state.activeModule === 'imaging') loadCaseImagesIfNeeded(getActiveHospital()); }
+      });
+
+      document.getElementById('btnSaveHospitalPage').addEventListener('click', async () => {
+        await saveCurrentPage();
+      });
+      document.getElementById('btnSaveAdniPage').addEventListener('click', async () => {
+        await saveCurrentPage();
       });
 
       // Delete hospital / ADNI
