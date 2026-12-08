@@ -620,7 +620,7 @@
             <div class="text-xs font-bold flex items-center gap-1.5">
               <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>导出隐私模式（双模式切换）
             </div>
-            <p class="text-[11px] text-slate-300 mt-0.5">开启“脱敏科研版”后，导出 Excel 自动隐藏“姓名”列，仅保留研究编号。</p>
+            <p class="text-[11px] text-slate-300 mt-0.5">脱敏科研版隐藏姓名。影像可能含患者标识，仅可在完整核对版中导出。</p>
           </div>
           <div class="flex bg-slate-800 p-1 rounded-lg text-xs shrink-0">
             <button type="button" data-export-mode="full" class="export-mode-btn px-2.5 py-1 rounded-md font-semibold bg-teal-600 text-white">完整核对版</button>
@@ -649,6 +649,10 @@
             </button>
           </div>
         </div>
+        <label class="flex items-center gap-2 text-xs text-slate-700">
+          <input id="chkExcelIncludeImages" type="checkbox" class="accent-teal-700" />
+          在 Excel 中添加内嵌图片的「影像资料」工作表
+        </label>
 
         <!-- Drag & Drop Excel Import -->
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
@@ -2880,7 +2884,7 @@
       return isNaN(n) ? v : n;
     }
 
-    function exportStandardExcel() {
+    async function exportStandardExcel() {
       if (!window.XLSX) { showToast('Excel 导出组件正在加载，请稍后重试', true); return; }
       const deid = state.exportMode === 'deid';
       const wb = XLSX.utils.book_new();
@@ -2988,13 +2992,13 @@
 
       const dateTag = new Date().toISOString().slice(0, 10);
       const suffix = deid ? '_脱敏科研版' : '_完整核对版';
-      XLSX.writeFile(wb, `阿尔茨海默病研究_标准9表${suffix}_${dateTag}.xlsx`);
+      if (!await downloadExcel(wb, `阿尔茨海默病研究_标准9表${suffix}_${dateTag}.xlsx`, deid)) return;
       markExportedClean();
       showToast(`已导出标准 9 表 Excel（${deid ? '脱敏科研版' : '完整核对版'}）`);
     }
 
     // Export Statistical Wide Table (1 row per patient, SPSS/R ready)
-    function exportWideStatExcel() {
+    async function exportWideStatExcel() {
       if (!window.XLSX) { showToast('Excel 导出组件正在加载，请稍后重试', true); return; }
       const deid = state.exportMode === 'deid';
       const wb = XLSX.utils.book_new();
@@ -3048,9 +3052,35 @@
 
       const dateTag = new Date().toISOString().slice(0, 10);
       const suffix = deid ? '_脱敏' : '_完整';
-      XLSX.writeFile(wb, `AD研究_SPSS_R统计宽表${suffix}_${dateTag}.xlsx`);
+      if (!await downloadExcel(wb, `AD研究_SPSS_R统计宽表${suffix}_${dateTag}.xlsx`, deid)) return;
       markExportedClean();
       showToast(`已导出 SPSS/R 统计就绪宽表（${deid ? '脱敏版' : '完整版'}）`);
+    }
+
+    async function downloadExcel(wb, filename, deid) {
+      if (!document.getElementById('chkExcelIncludeImages').checked) {
+        XLSX.writeFile(wb, filename);
+        return true;
+      }
+      if (deid) {
+        showToast('影像可能含患者标识。请取消包含影像，或切换到完整核对版。', true);
+        return false;
+      }
+      const buttons = ['btnExportExcel', 'btnExportWideExcel', 'btnDashExport', 'btnDashExportWide']
+        .map(id => document.getElementById(id)).filter(Boolean);
+      buttons.forEach(button => { button.disabled = true; });
+      try {
+        showToast('正在整理影像并生成 Excel，请稍候…');
+        const imageMap = await getExportImages();
+        const { downloadImageWorkbook } = await import('./image-export.mjs');
+        await downloadImageWorkbook(wb, filename, state.hospital, imageMap);
+        return true;
+      } catch (error) {
+        showToast(`Excel 影像导出失败：${error.message || error}`, true);
+        return false;
+      } finally {
+        buttons.forEach(button => { button.disabled = false; });
+      }
     }
 
     function normalizeExcelDate(v) {
@@ -3255,17 +3285,35 @@
       reader.readAsArrayBuffer(file);
     }
 
+    async function getExportImages() {
+      const images = new Map(state.hospital.map(record => [record._uid, record.images || []]));
+      if (!state.cloud.enabled) return images;
+      const res = await fetch('/api/images?all=1', { cache: 'no-store' });
+      if (!res.ok) throw new Error('无法读取云端影像列表');
+      const json = await res.json();
+      if (!json.ok || !Array.isArray(json.images)) throw new Error('无法读取云端影像列表');
+      for (const [uid, local] of images) images.set(uid, [...local]);
+      for (const image of json.images) {
+        const list = images.get(image.case_uid);
+        if (!list) continue;
+        const previous = list.findIndex(local => local.id === image.id);
+        if (previous === -1) list.push(image);
+        else list[previous] = image;
+      }
+      return images;
+    }
+
     async function exportJsonBackup() {
       const incImg = document.getElementById('chkJsonIncludeImages')?.checked ?? true;
       let hospPayload = state.hospital;
       if (incImg && state.cloud.enabled) {
         try {
           showToast('正在打包云端影像，请稍候...');
-          const res = await fetch('/api/images?all=1', { cache: 'no-store' });
-          const json = await res.json();
-          if (res.ok && json.ok) {
-            const imgMap = {};
-            for (const im of json.images || []) {
+          const images = await getExportImages();
+          hospPayload = [];
+          for (const record of state.hospital) {
+            const attachments = [];
+            for (const im of images.get(record._uid) || []) {
               let dataUrl = im.dataUrl;
               if (dataUrl.startsWith('/api/images?file=')) {
                 const image = await fetch(dataUrl, { cache: 'no-store' });
@@ -3278,14 +3326,9 @@
                   reader.readAsDataURL(blob);
                 });
               }
-              if (!imgMap[im.case_uid]) imgMap[im.case_uid] = [];
-              imgMap[im.case_uid].push({ id: im.id, category: im.category, date: im.date, note: im.note, dataUrl });
+              attachments.push({ id: im.id, category: im.category, date: im.date, note: im.note, dataUrl });
             }
-            hospPayload = state.hospital.map(r => Object.assign({}, r, {
-              images: imgMap[r._uid] || r.images || []
-            }));
-          } else {
-            throw new Error('无法读取云端影像列表');
+            hospPayload.push({ ...record, images: attachments });
           }
         } catch (_) {
           showToast('云端影像备份失败，请重试或取消勾选“包含影像”后导出', true);
