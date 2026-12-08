@@ -12,12 +12,6 @@ function jsonResp(data, status = 200) {
   });
 }
 
-function checkAccess(request, env) {
-  if (String(env?.REQUIRE_AUTH || "").toLowerCase() !== "true") return null;
-  const email = request.headers.get("Cf-Access-Authenticated-User-Email");
-  return email ? null : jsonResp({ ok: false, error: "需要通过 Cloudflare Access 登录" }, 401);
-}
-
 function checkDb(env) {
   if (!env || !env.DB) {
     return jsonResp(
@@ -30,8 +24,6 @@ function checkDb(env) {
 
 // GET /api/cases -> 获取全部本院与 ADNI 病例（附带每例图片数量，不含图片本体以保证秒开）
 export async function onRequestGet({ request, env }) {
-  const access = checkAccess(request, env);
-  if (access) return access;
   const err = checkDb(env);
   if (err) return err;
 
@@ -73,8 +65,6 @@ export async function onRequestGet({ request, env }) {
 
 // POST /api/cases -> 新增或更新病例（支持单条 { record, cohort } 或批量 { batch: [...] }）
 export async function onRequestPost({ request, env }) {
-  const access = checkAccess(request, env);
-  if (access) return access;
   const err = checkDb(env);
   if (err) return err;
 
@@ -133,8 +123,6 @@ export async function onRequestPost({ request, env }) {
 
 // DELETE /api/cases?uid=xxx -> 删除指定病例及其全部关联影像
 export async function onRequestDelete({ request, env }) {
-  const access = checkAccess(request, env);
-  if (access) return access;
   const err = checkDb(env);
   if (err) return err;
 

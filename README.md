@@ -18,7 +18,7 @@
 ## 安全审查结论（部署前必读）
 
 - 病例和影像属于敏感临床研究数据。仅把 GitHub 仓库设为 Private 不会保护已部署网站的数据接口。
-- API 已支持通过环境变量 `REQUIRE_AUTH=true` 强制检查 Cloudflare Access 注入的 `Cf-Access-Authenticated-User-Email` 请求头。请在 Pages 项目设置中添加该变量，并在 Zero Trust 中将站点配置为邮箱白名单后再录入真实数据。
-- 如果 `REQUIRE_AUTH` 未设置为 `true`，API 会保持兼容本地离线演示模式，但任何能访问站点的人都可能读取或修改数据。此模式只适合演示，不能用于真实病例。
+- 在 Zero Trust 为站点设置邮箱白名单，并在 Pages 生产环境添加 `ACCESS_ISSUER`（完整的 `https://团队名.cloudflareaccess.com`）和 `ACCESS_AUD`（Access 应用的 AUD 标签）。API 使用团队公钥校验 Access 令牌的签名、签发者、受众和有效期。
+- 认证配置缺失时 API 拒绝请求。`REQUIRE_AUTH=false` 仅用于本机回环地址上的开发。
 - 当前影像使用 Base64 存入 D1，适合小规模研究原型；大量影像建议改用受访问控制的 R2，并限制单用户上传频率。
 - 上传前仍应去除姓名、住院号、身份证号等直接标识符；不要把真实病例数据、导出的 JSON 或影像文件提交到 Git 仓库。

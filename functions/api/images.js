@@ -12,12 +12,6 @@ function jsonResp(data, status = 200) {
   });
 }
 
-function checkAccess(request, env) {
-  if (String(env?.REQUIRE_AUTH || "").toLowerCase() !== "true") return null;
-  const email = request.headers.get("Cf-Access-Authenticated-User-Email");
-  return email ? null : jsonResp({ ok: false, error: "需要通过 Cloudflare Access 登录" }, 401);
-}
-
 function checkDb(env) {
   if (!env || !env.DB) {
     return jsonResp({ ok: false, error: "未检测到 D1 数据库绑定 DB" }, 500);
@@ -27,8 +21,6 @@ function checkDb(env) {
 
 // GET /api/images?case_uid=xxx 或 /api/images?all=1
 export async function onRequestGet({ request, env }) {
-  const access = checkAccess(request, env);
-  if (access) return access;
   const err = checkDb(env);
   if (err) return err;
 
@@ -60,8 +52,6 @@ export async function onRequestGet({ request, env }) {
 
 // POST /api/images -> 上传单张压缩后的影像
 export async function onRequestPost({ request, env }) {
-  const access = checkAccess(request, env);
-  if (access) return access;
   const err = checkDb(env);
   if (err) return err;
 
@@ -101,8 +91,6 @@ export async function onRequestPost({ request, env }) {
 
 // PATCH /api/images -> 仅更新影像的分类、日期或备注（不重传图片本体）
 export async function onRequestPatch({ request, env }) {
-  const access = checkAccess(request, env);
-  if (access) return access;
   const err = checkDb(env);
   if (err) return err;
 
@@ -122,8 +110,6 @@ export async function onRequestPatch({ request, env }) {
 
 // DELETE /api/images?id=xxx -> 删除单张影像
 export async function onRequestDelete({ request, env }) {
-  const access = checkAccess(request, env);
-  if (access) return access;
   const err = checkDb(env);
   if (err) return err;
 
