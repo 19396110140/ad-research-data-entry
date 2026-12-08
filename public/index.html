@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     :root {
@@ -227,6 +227,7 @@
 
       <!-- Right Utility Actions -->
       <div class="flex items-center gap-1.5 sm:gap-2">
+        <a href="screening.html" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-teal-700 bg-white text-teal-800 text-xs font-semibold whitespace-nowrap hover:bg-teal-50">排除说明</a>
         <button id="btnRefreshCloud" class="hidden p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-teal-700 hover:bg-teal-100 text-xs font-semibold items-center gap-1.5 transition" title="从 Cloudflare D1 拉取最新云端数据">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span class="hidden xl:inline">刷新云端</span>
@@ -654,6 +655,14 @@
           在 Excel 中添加内嵌图片的「影像资料」工作表
         </label>
 
+        <div class="p-4 rounded-xl border border-slate-200 flex flex-wrap gap-3 items-center justify-between">
+          <div>
+            <h4 class="font-bold text-slate-800 text-xs">Word 病例表格（.docx）</h4>
+            <p class="text-[11px] text-slate-600 mt-1">按研究编号整理病例和评分。完整核对版默认嵌入影像，脱敏版省略影像。</p>
+          </div>
+          <button id="btnExportWord" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold">下载 Word</button>
+        </div>
+
         <!-- Drag & Drop Excel Import -->
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <h4 class="font-bold text-slate-800 text-xs">3. 已有 Excel 拖拽导入与增量合并 (.xlsx)</h4>
@@ -799,6 +808,8 @@
     </div>
   </div>
 
+  <script defer src="vendor/docx.js"></script>
+  <script defer src="word-export.js"></script>
   <script>
     // =========================================================================
     // 1. CONSTANTS & FIELD DEFINITIONS
@@ -1987,7 +1998,7 @@
                 <span class="w-1.5 h-4 rounded-full bg-teal-600"></span>体格测量与自动 BMI
               </h3>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div><label class="edc-label">身高体重测量日期</label><input type="date" data-field="body_date" value="${esc(pt.body_date)}" class="edc-input" /></div>
+                <div><label for="bodyDate" class="edc-label">身高体重测量日期</label><input id="bodyDate" type="date" data-field="body_date" value="${esc(pt.body_date)}" aria-describedby="bodyDateHint" class="edc-input" /><small id="bodyDateHint" class="block mt-1 text-xs text-slate-600">${pt.cog_date ? `留空使用 CDR 日期（${esc(pt.cog_date)}）` : '留空时随 CDR 日期，异日测量请单独填写'}</small></div>
                 <div><label class="edc-label">身高（cm）</label><input type="number" step="0.1" min="0" max="300" data-field="height_cm" value="${esc(pt.height_cm)}" placeholder="如 165" class="edc-input" /></div>
                 <div><label class="edc-label">体重（kg）</label><input type="number" step="0.1" min="0" max="1000" data-field="weight_kg" value="${esc(pt.weight_kg)}" placeholder="如 60" class="edc-input" /></div>
                 <div><label class="edc-label">BMI（kg/m²）<span class="text-[11px] font-normal text-teal-600">自动计算</span></label><input type="text" readonly value="${bmi !== '' ? bmi : ''}" placeholder="输入身高体重后自动算" class="edc-input auto-field" /></div>
@@ -2015,6 +2026,8 @@
       }
 
       else if (state.activeModule === 'cog') {
+        const differentScaleDates = Boolean(pt.mmse_date && pt.moca_date && pt.mmse_date !== pt.moca_date);
+        const scaleDate = differentScaleDates ? '' : pt.mmse_date || pt.moca_date;
         box.innerHTML = `
           <div class="space-y-6">
             <div>
@@ -2023,8 +2036,8 @@
               </h3>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label class="edc-label">认知评估日期 (cog_date)</label>
-                  <input type="date" data-field="cog_date" value="${esc(pt.cog_date)}" class="edc-input" />
+                  <label for="cogDate" class="edc-label">CDR / 认知评估日期</label>
+                  <input id="cogDate" type="date" data-field="cog_date" value="${esc(pt.cog_date)}" class="edc-input" />
                   <p class="edc-hint">作为计算 MRI / Aβ-PET / tau-PET 间隔天数的基准日期。</p>
                 </div>
                 <div>
@@ -2047,10 +2060,9 @@
                 <span class="w-1.5 h-4 rounded-full bg-indigo-500"></span>补充量表（MMSE &amp; MoCA）
               </h3>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div><label class="edc-label">MMSE 评估日期</label><input type="date" data-field="mmse_date" value="${esc(pt.mmse_date)}" class="edc-input" /></div>
+                <div><label for="scaleDate" class="edc-label">MMSE / MoCA 评估日期</label><input id="scaleDate" type="date" data-field="scale_date" value="${esc(scaleDate)}" ${differentScaleDates ? 'aria-describedby="legacyScaleDates"' : ''} class="edc-input" />
+                  ${differentScaleDates ? `<small id="legacyScaleDates" class="block mt-1 text-xs text-slate-600">原记录：MMSE ${esc(pt.mmse_date)}，MoCA ${esc(pt.moca_date)}。填写日期会统一两项。</small>` : ''}</div>
                 <div><label class="edc-label">MMSE 总分（0–30 分）</label><input type="number" step="1" min="0" max="30" data-field="mmse" value="${esc(pt.mmse)}" placeholder="0 - 30" class="edc-input" /></div>
-                <div class="hidden lg:block"></div>
-                <div><label class="edc-label">MoCA 评估日期</label><input type="date" data-field="moca_date" value="${esc(pt.moca_date)}" class="edc-input" /></div>
                 <div><label class="edc-label">MoCA 原始总分（0–30 分）</label><input type="number" step="1" min="0" max="30" data-field="moca" value="${esc(pt.moca)}" placeholder="0 - 30" class="edc-input" /></div>
               </div>
             </div>
@@ -2895,7 +2907,7 @@
         return Object.assign(row, {
           '研究基线日期': r.baseline_date,
           '年龄（岁）': numOrEmpty(r.age), '性别': r.sex, '正规教育年限（年）': numOrEmpty(r.education),
-          'APOE 基因型': r.apoe_genotype, '身高体重测量日期': r.body_date,
+          'APOE 基因型': r.apoe_genotype, '身高体重测量日期': effectiveBodyDate(r),
           '身高（cm）': numOrEmpty(r.height_cm), '体重（kg）': numOrEmpty(r.weight_kg), 'BMI（kg/m²）': calcBmi(r.height_cm, r.weight_kg),
           '认知评估日期': r.cog_date, 'CDR 全局评分': numOrEmpty(r.cdr_global), '认知变化类型': r.cognitive_change,
           '日常功能独立性': r.functional_level, '有用药或治疗记录': numOrEmpty(r.med_any), '基线治疗情况摘要': r.treatment_summary,
@@ -3614,7 +3626,13 @@
         if (!pt) return;
         const el = e.target;
         if (el.dataset.field) {
-          pt[el.dataset.field] = el.value;
+          if (el.dataset.field === 'scale_date') {
+            if (!el.value && pt.mmse_date && pt.moca_date && pt.mmse_date !== pt.moca_date) return;
+            pt.mmse_date = el.value;
+            pt.moca_date = el.value;
+          } else {
+            pt[el.dataset.field] = el.value;
+          }
           saveState();
           updateHospitalHeaderOnly(pt);
           renderSidebar();
@@ -3884,6 +3902,22 @@
       document.getElementById('btnExportExcel').addEventListener('click', exportStandardExcel);
       document.getElementById('btnExportWideExcel').addEventListener('click', exportWideStatExcel);
       document.getElementById('btnExportJson').addEventListener('click', exportJsonBackup);
+
+      document.getElementById('btnExportWord').addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const deid = state.exportMode === 'deid';
+          showToast('正在生成 Word 病例表格…');
+          const images = deid ? new Map() : await getExportImages();
+          await window.downloadWordReport(state.hospital, state.adni, images, deid);
+          showToast('已导出 Word 病例表格');
+        } catch (error) {
+          showToast(`Word 导出失败：${error.message || error}`, true);
+        } finally {
+          button.disabled = false;
+        }
+      });
 
       document.getElementById('inputImportExcel').addEventListener('change', (e) => {
         if (e.target.files[0]) handleImportExcel(e.target.files[0]);

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PET 病例核查 · 排除说明</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f8;color:#172b33;font:15px/1.55 system-ui,sans-serif}header{border-bottom:1px solid #dce6e7;background:#fff}header div,main{max-width:1250px;margin:auto;padding:16px 24px}header a{color:#096559;text-decoration:none;font-weight:650}main{padding-top:26px}h1{font-size:28px;margin:0 0 8px}p{margin:0 0 15px;color:#4c6268}.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 10px}input,select,textarea,button{font:inherit;border:1px solid #c4d3d5;border-radius:8px;padding:8px 10px;background:#fff;color:inherit}input[type=search]{width:min(100%,380px)}button{cursor:pointer;background:#096559;color:#fff;border-color:#096559}button.secondary{background:#fff;color:#096559}button:disabled{opacity:.5;cursor:default}.summary{display:flex;flex-wrap:wrap;gap:10px 20px;font-size:14px;color:#31545b;margin:10px 0 14px}.table-wrap{overflow:auto;border:1px solid #dce6e7;border-radius:12px;background:#fff}table{width:100%;border-collapse:collapse;min-width:0}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #e6eded;vertical-align:top}th{background:#e9f3f1;color:#25494b;white-space:nowrap}tr:last-child td{border:0}small{display:block;color:#50666b}textarea{width:100%;min-width:0;min-height:55px;resize:vertical}textarea:invalid{border-color:#b56130}td.why{width:48%}input[type=file]{max-width:100%;min-width:0}input[type=checkbox]{accent-color:#096559}.pagination{display:flex;gap:12px;align-items:center;margin:14px 0}#message{margin:8px 0;min-height:1.5em}#message[data-error=true]{color:#a42929}@media(max-width:600px){header div,main{padding-left:12px;padding-right:12px}h1{font-size:23px}th,td{padding:9px 7px}th{white-space:normal}td{overflow-wrap:anywhere}td.why{width:43%}textarea{padding:6px}input[type=search]{width:100%}}
+</style>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<script defer src="vendor/xlsx.full.min.js"></script><script defer src="vendor/docx.js"></script><script defer src="word-export.js"></script><script defer src="screening.js"></script>
+</head>
+<body>
+<header><div><a href="index.html">← 返回病例录入</a></div></header>
+<main>
+<h1>PET 病例核查 · 排除说明</h1>
+<p>填写原因即计为排除，清空原因即取消排除。PET 名单和备注保存在此浏览器。</p>
+<div class="toolbar">
+  <label for="file">导入 PET 名单</label><input id="file" type="file" accept=".xlsx,.xls" />
+</div>
+<div class="toolbar">
+  <input id="search" type="search" aria-label="搜索病例" placeholder="搜索姓名、病历号或检查日期" />
+  <label><input id="filter" type="checkbox" /> 仅看已排除</label>
+  <button id="export" class="secondary" type="button">导出当前结果（Word）</button>
+</div>
+<div id="summary" class="summary"></div>
+<p id="message" aria-live="polite">更改会自动保存在此浏览器。</p>
+<div class="table-wrap">
+<table><thead><tr><th scope="col">姓名 / 病历号</th><th scope="col">PET 检查时间</th><th scope="col">排除说明</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<div class="pagination"><button id="previous" class="secondary" type="button">上一页</button><span id="page" aria-live="polite"></span><button id="next" class="secondary" type="button">下一页</button></div>
+</main>
+</body>
+</html>
