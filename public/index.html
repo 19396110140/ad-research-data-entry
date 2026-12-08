@@ -1384,9 +1384,9 @@
     }
 
     async function cloudBatchSave(items) {
-      if (!state.cloud.enabled || !items || items.length === 0) return;
+      if (!state.cloud.enabled || !items) return false;
       const realItems = items.filter(it => it.record && !it.record.isDemo);
-      if (realItems.length === 0) return;
+      if (realItems.length === 0) return true;
       state.cloud.syncing++;
       updateSyncIndicator('syncing', `正在同步 ${realItems.length} 条病例...`);
       try {
@@ -1399,10 +1399,12 @@
         if (!res.ok || !json.ok) throw new Error(json?.error || '批量保存失败');
         state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
         if (state.cloud.syncing === 0) updateSyncIndicator('idle', '已实时同步至 D1 云端');
+        return true;
       } catch (err) {
         state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
         updateSyncIndicator('error', '云端批量同步失败：' + (err.message || String(err)));
         showToast('云端批量同步失败：' + (err.message || ''), true);
+        return false;
       }
     }
 
@@ -1446,7 +1448,7 @@
     async function cloudUploadImage(caseUid, imgObj) {
       if (!state.cloud.enabled) return true;
       state.cloud.syncing++;
-      updateSyncIndicator('syncing', '正在上传影像至 D1...');
+      updateSyncIndicator('syncing', '正在上传影像至 R2...');
       try {
         const res = await fetch('/api/images', {
           method: 'POST',
@@ -1467,7 +1469,7 @@
           showToast(json?.error || '影像上传云端失败', true);
           return false;
         }
-        if (state.cloud.syncing === 0) updateSyncIndicator('idle', '影像已同步至 D1 云端');
+        if (state.cloud.syncing === 0) updateSyncIndicator('idle', '影像已同步至 R2 云端');
         return true;
       } catch (e) {
         state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
@@ -2046,13 +2048,6 @@
                 <div class="hidden lg:block"></div>
                 <div><label class="edc-label">MoCA 评估日期</label><input type="date" data-field="moca_date" value="${esc(pt.moca_date)}" class="edc-input" /></div>
                 <div><label class="edc-label">MoCA 原始总分（0–30 分）</label><input type="number" step="1" min="0" max="30" data-field="moca" value="${esc(pt.moca)}" placeholder="0 - 30" class="edc-input" /></div>
-                <div>
-                  <label class="edc-label">MoCA 版本</label>
-                  <input type="text" data-field="moca_version" value="${esc(pt.moca_version)}" placeholder="如 MoCA-BJ / 7.1 / 8.1" class="edc-input" />
-                  <div class="flex flex-wrap gap-1 mt-1.5">
-                    ${['MoCA-BJ', 'MoCA-B', 'MoCA 7.1', 'MoCA 8.1'].map(v => `<button type="button" data-quick-fill="moca_version" data-val="${v}" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[11px] text-slate-600">${v}</button>`).join('')}
-                  </div>
-                </div>
               </div>
             </div>
           </div>`;
@@ -2364,7 +2359,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span class="w-1.5 h-4 rounded-full bg-teal-600"></span>病人影像资料与报告附件（${state.cloud.enabled ? 'D1 云端持久存储' : '本地暂存'}）
+                  <span class="w-1.5 h-4 rounded-full bg-teal-600"></span>病人影像资料与报告附件（${state.cloud.enabled ? 'R2 云端存储' : '本地暂存'}）
                 </h3>
                 <p class="text-xs text-slate-500 mt-0.5">支持拖拽图片、本地多选或手机拍照上传 MRI/PET 胶片与纸质量表；上传前自动智能压缩并注意遮挡患者姓名等隐私信息。</p>
               </div>
@@ -2383,14 +2378,14 @@
             <div id="imageDropZone" class="p-5 rounded-2xl border-2 border-dashed border-slate-200 hover:border-teal-400 bg-slate-50/50 transition text-center">
               <div class="flex flex-col sm:flex-row items-center justify-center gap-2 text-xs text-slate-500">
                 <i data-lucide="upload-cloud" class="w-5 h-5 text-teal-600"></i>
-                <span>可将电脑里的多张影像截图直接<b>拖拽到此处</b>，系统自动压缩（≤200KB）并${state.cloud.enabled ? '实时存入 Cloudflare D1 云端' : '保存至本地'}</span>
+                <span>可将多张图片<b>拖拽到此处</b>，系统会自动压缩并${state.cloud.enabled ? '上传至 R2' : '保存至本地'}</span>
               </div>
             </div>
 
             ${isLoading ? `
               <div class="p-10 rounded-2xl border border-slate-200 bg-slate-50/50 text-center space-y-2">
                 <div class="w-10 h-10 mx-auto rounded-full border-2 border-teal-600 border-t-transparent animate-spin"></div>
-                <div class="text-xs font-semibold text-slate-600">正在从 Cloudflare D1 云端加载影像...</div>
+                <div class="text-xs font-semibold text-slate-600">正在加载云端影像...</div>
               </div>` : imgs.length === 0 ? `
               <div class="p-10 rounded-2xl border border-slate-200/80 bg-white text-center space-y-2">
                 <div class="w-12 h-12 mx-auto rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center">
@@ -2403,7 +2398,7 @@
                 ${imgs.map((img, i) => `
                   <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col shadow-xs hover:shadow-md transition">
                     <div class="relative aspect-[4/3] bg-slate-900 group cursor-pointer" data-preview-img="${i}">
-                      <img src="${img.dataUrl}" alt="${esc(img.category)}" class="w-full h-full object-cover" />
+                      <img src="${esc(img.dataUrl)}" alt="${esc(img.category)}" class="w-full h-full object-cover" />
                       <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/35 transition flex items-center justify-center">
                         <span class="opacity-0 group-hover:opacity-100 px-3 py-1 rounded-full bg-white/95 text-slate-900 text-xs font-semibold shadow-sm transition">点击查看大图</span>
                       </div>
@@ -2548,7 +2543,7 @@
       pt._imagesLoaded = true;
       if (pt.isDemo && state.cloud.enabled) {
         pt.isDemo = false;
-        scheduleCloudCaseSave(pt, 'hospital', true);
+        await scheduleCloudCaseSave(pt, 'hospital', true);
       }
 
       const fileArr = Array.from(files).filter(f => f.type.startsWith('image/'));
@@ -2567,10 +2562,7 @@
           };
           pt.images.unshift(imgObj);
           pt._imageCount = pt.images.length;
-          if (state.cloud.enabled) {
-            await cloudUploadImage(pt._uid, imgObj);
-          }
-          okCount++;
+          if (!state.cloud.enabled || await cloudUploadImage(pt._uid, imgObj)) okCount++;
         } catch (err) {
           showToast('部分图片处理失败', true);
         }
@@ -3273,15 +3265,32 @@
           const json = await res.json();
           if (res.ok && json.ok) {
             const imgMap = {};
-            (json.images || []).forEach(im => {
+            for (const im of json.images || []) {
+              let dataUrl = im.dataUrl;
+              if (dataUrl.startsWith('/api/images?file=')) {
+                const image = await fetch(dataUrl, { cache: 'no-store' });
+                if (!image.ok) throw new Error('无法读取云端影像');
+                const blob = await image.blob();
+                dataUrl = await new Promise((resolve, reject) => {
+                  const reader = new FileReader();
+                  reader.onload = () => resolve(reader.result);
+                  reader.onerror = reject;
+                  reader.readAsDataURL(blob);
+                });
+              }
               if (!imgMap[im.case_uid]) imgMap[im.case_uid] = [];
-              imgMap[im.case_uid].push({ id: im.id, category: im.category, date: im.date, note: im.note, dataUrl: im.dataUrl });
-            });
+              imgMap[im.case_uid].push({ id: im.id, category: im.category, date: im.date, note: im.note, dataUrl });
+            }
             hospPayload = state.hospital.map(r => Object.assign({}, r, {
               images: imgMap[r._uid] || r.images || []
             }));
+          } else {
+            throw new Error('无法读取云端影像列表');
           }
-        } catch (_) {}
+        } catch (_) {
+          showToast('云端影像备份失败，请重试或取消勾选“包含影像”后导出', true);
+          return;
+        }
       } else if (!incImg) {
         hospPayload = state.hospital.map(r => Object.assign({}, r, { images: [] }));
       }
@@ -3300,7 +3309,7 @@
     function handleImportJson(file) {
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         try {
           const data = JSON.parse(e.target.result);
           let added = 0;
@@ -3338,12 +3347,22 @@
               ...state.hospital.filter(r => !r.isDemo).map(record => ({ record, cohort: 'hospital' })),
               ...state.adni.filter(r => !r.isDemo).map(record => ({ record, cohort: 'adni' }))
             ];
-            cloudBatchSave(batch);
-            state.hospital.forEach(r => {
-              if (!r.isDemo && Array.isArray(r.images)) {
-                r.images.forEach(im => cloudUploadImage(r._uid, im));
+            const casesSaved = await cloudBatchSave(batch);
+            let imagesSaved = true;
+            if (casesSaved) {
+              for (const { record } of batch.filter(item => item.cohort === 'hospital')) {
+                for (const image of record.images || []) {
+                  if (image.dataUrl?.startsWith('data:image/') && !await cloudUploadImage(record._uid, image)) {
+                    imagesSaved = false;
+                  }
+                }
               }
-            });
+            }
+            if (!casesSaved || !imagesSaved) {
+              renderAll();
+              showToast('快照已加载，部分资料未能同步到云端', true);
+              return;
+            }
           }
           renderAll();
           document.getElementById('modalSync').classList.add('hidden');

@@ -1,5 +1,6 @@
 // Cloudflare Pages Function: /api/cases
 // 负责病例数据的云端读取、保存（支持单条与批量）、删除
+import { removeStoredImages } from "../image-storage.js";
 
 function jsonResp(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -131,10 +132,11 @@ export async function onRequestDelete({ request, env }) {
     const uid = url.searchParams.get("uid");
     if (!uid) return jsonResp({ ok: false, error: "缺少 uid 参数" }, 400);
 
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM case_images WHERE case_uid = ?").bind(uid),
+    const [images] = await env.DB.batch([
+      env.DB.prepare("DELETE FROM case_images WHERE case_uid = ? RETURNING data_url").bind(uid),
       env.DB.prepare("DELETE FROM cases WHERE uid = ?").bind(uid)
     ]);
+    await removeStoredImages(env.IMAGES, images.results);
 
     return jsonResp({ ok: true });
   } catch (e) {
