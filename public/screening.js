@@ -1,9 +1,11 @@
 'use strict';
-const storageKey = 'ad-edc-pet-screening-v2';
 const pageSize = 25;
-const ui = Object.fromEntries(['file', 'search', 'filter', 'summary', 'message', 'rows', 'page', 'previous', 'next', 'export'].map(id => [id, document.getElementById(id)]));
+const ui = Object.fromEntries(['file', 'search', 'filter', 'summary', 'message', 'rows', 'page', 'previous', 'next', 'export', 'save'].map(id => [id, document.getElementById(id)]));
 let records = [];
-let notes = {};
+let cloud = new Map();
+let drafts = {};
+let saveTimer;
+let saving;
 let page = 0;
 let exporting = false;
 
@@ -12,24 +14,43 @@ function message(text, error = false) {
   ui.message.dataset.error = String(error);
 }
 
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
-  records = saved.records || [];
-  notes = saved.notes || {};
-} catch {
-  message('读取本地名单失败，请检查浏览器设置。', true);
-}
-
-function persist(text) {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify({ records, notes }));
-    message(text);
-  } catch {
-    message('浏览器未能保存本次更改。请先导出 Word，再关闭页面。', true);
+function mergeRecords() {
+  const pending = petScreening.read();
+  drafts = pending.edits;
+  const merged = new Map(cloud);
+  for (const record of Object.values(pending.roster)) {
+    if (!merged.has(record.id)) merged.set(record.id, record);
   }
+  records = [...merged.values()];
 }
 
-const reasonFor = record => notes[record.id] || '';
+function saveAndRefresh() {
+  clearTimeout(saveTimer);
+  if (saving) return saving;
+  saving = (async () => {
+    ui.save.disabled = true;
+    message('正在同步排除说明…');
+    try {
+      const conflicts = await petScreening.sync();
+      const result = await petScreening.load();
+      cloud = new Map(result.records.map(row => [row.id, row]));
+      mergeRecords();
+      if (conflicts || !ui.rows.contains(document.activeElement)) render();
+      else updateSummary();
+      if (conflicts) message(`有 ${conflicts} 条备注与另一设备的更新冲突。请核对云端备注后再保存。`, true);
+      else if (Object.keys(drafts).length || Object.keys(petScreening.read().roster).length) message('还有更改待上传。');
+      else message('名单和备注已与云端同步。');
+    } catch (error) {
+      message(`云端同步失败：${error.message}。未上传的更改仍在此浏览器。`, true);
+    } finally {
+      ui.save.disabled = false;
+      saving = null;
+    }
+  })();
+  return saving;
+}
+
+const reasonFor = record => drafts[record.id]?.reason ?? record.reason ?? '';
 const excluded = record => Boolean(reasonFor(record).trim());
 const normalize = value => String(value ?? '').normalize('NFKC').trim().toLowerCase();
 
@@ -72,6 +93,21 @@ function render() {
     const noteCell = cell(row, '');
     noteCell.className = 'why';
     noteCell.append(area);
+    const draft = drafts[record.id];
+    const remote = cloud.get(record.id);
+    if (draft && remote && draft.base !== remote.version && draft.version !== remote.version) {
+      const remoteNote = document.createElement('small');
+      remoteNote.textContent = `云端备注：${remote.reason || '（空）'}`;
+      const overwrite = document.createElement('button');
+      overwrite.type = 'button';
+      overwrite.className = 'secondary';
+      overwrite.textContent = '使用本机备注';
+      overwrite.addEventListener('click', () => {
+        petScreening.rebaseEdit(record.id, remote.version);
+        saveAndRefresh();
+      });
+      noteCell.append(remoteNote, overwrite);
+    }
   }
   if (!matching.length) cell(ui.rows.insertRow(), records.length ? '未找到符合条件的记录。' : '请先导入 PET 名单。').colSpan = 3;
   ui.page.textContent = matching.length ? `第 ${page + 1} / ${pages} 页 · ${matching.length} 条` : '0 条';
@@ -131,14 +167,14 @@ ui.file.addEventListener('change', async () => {
   try {
     if (file.size > 10 * 1024 * 1024) throw new Error('请选择不超过 10 MB 的 Excel 文件');
     const imported = readRoster(XLSX.read(await file.arrayBuffer(), { type: 'array' }));
-    const merged = new Map(records.map(record => [record.id, record]));
-    for (const record of imported) merged.set(record.id, record);
-    records = [...merged.values()];
+    petScreening.stageRoster(imported);
+    mergeRecords();
     ui.search.value = '';
     ui.filter.checked = false;
     page = 0;
-    persist(`已读取 ${imported.length} 条检查记录并合并到本地名单。`);
     render();
+    if (saving) await saving;
+    await saveAndRefresh();
   } catch (error) {
     message(`名单导入失败：${error.message}`, true);
   } finally {
@@ -155,22 +191,24 @@ ui.next.addEventListener('click', () => { page++; render(); });
 ui.rows.addEventListener('input', event => {
   if (!event.target.matches('textarea')) return;
   const id = event.target.closest('tr').dataset.id;
-  const value = event.target.value;
-  if (value.trim()) notes[id] = value;
-  else delete notes[id];
-  persist('已保存到此浏览器。');
-  updateSummary();
+  try {
+    petScreening.stageEdit(id, event.target.value, cloud.get(id)?.version || '');
+    drafts = petScreening.read().edits;
+    message('备注已暂存在此浏览器，等待上传。');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      if (saving) await saving;
+      await saveAndRefresh();
+    }, 700);
+    updateSummary();
+  } catch {
+    message('浏览器无法暂存备注。请复制当前内容后再重试。', true);
+  }
 });
 ui.rows.addEventListener('change', event => {
   if (ui.filter.checked && event.target.matches('textarea') && !event.target.value.trim()) render();
 });
-window.addEventListener('storage', event => {
-  if (event.key !== storageKey || !event.newValue) return;
-  const saved = JSON.parse(event.newValue);
-  records = saved.records;
-  notes = saved.notes;
-  if (!ui.rows.contains(document.activeElement)) render();
-});
+ui.save.addEventListener('click', saveAndRefresh);
 ui.export.addEventListener('click', async () => {
   const matching = candidates();
   if (!matching.length) return;
@@ -186,4 +224,11 @@ ui.export.addEventListener('click', async () => {
     updateSummary();
   }
 });
-render();
+try {
+  petScreening.migrate();
+  mergeRecords();
+  render();
+  saveAndRefresh();
+} catch {
+  message('无法读取本地待上传名单，请检查浏览器存储设置。', true);
+}

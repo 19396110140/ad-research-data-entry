@@ -227,6 +227,7 @@
 
       <!-- Right Utility Actions -->
       <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btnSaveAll" type="button" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold whitespace-nowrap disabled:opacity-60">保存全部</button>
         <a href="screening.html" class="px-2.5 sm:px-3.5 py-1.5 rounded-xl border border-teal-700 bg-white text-teal-800 text-xs font-semibold whitespace-nowrap hover:bg-teal-50">排除说明</a>
         <button id="btnRefreshCloud" class="hidden p-2 sm:px-2.5 sm:py-1.5 rounded-xl border border-teal-200 bg-teal-50/70 text-teal-700 hover:bg-teal-100 text-xs font-semibold items-center gap-1.5 transition" title="从 Cloudflare D1 拉取最新云端数据">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
@@ -349,6 +350,7 @@
                   <i data-lucide="flag" class="w-3.5 h-3.5"></i>
                   <span id="btnFlagLabel">待查旗帜</span>
                 </button>
+                <button type="button" data-save-all class="px-2.5 py-1.5 rounded-xl border border-teal-700 text-teal-800 text-xs font-semibold whitespace-nowrap">保存全部</button>
                 <button id="btnDeleteHospital" class="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition" title="删除此病例">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
@@ -486,6 +488,7 @@
               <button id="btnSaveAdniPage" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
                 <i data-lucide="save" class="w-3.5 h-3.5"></i>保存当前页
               </button>
+              <button type="button" data-save-all class="px-2.5 py-1.5 rounded-xl border border-teal-700 text-teal-800 text-xs font-semibold whitespace-nowrap">保存全部</button>
               <button id="btnDeleteAdni" class="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition" title="删除此 ADNI 记录">
                 <i data-lucide="trash-2" class="w-4 h-4"></i>
               </button>
@@ -810,6 +813,7 @@
 
   <script defer src="vendor/docx.js"></script>
   <script defer src="word-export.js"></script>
+  <script defer src="screening-sync.js"></script>
   <script>
     // =========================================================================
     // 1. CONSTANTS & FIELD DEFINITIONS
@@ -1282,6 +1286,19 @@
 
     const cloudSaveTimers = {};
     const imgMetaTimers = {};
+    const pendingCases = new Map();
+    const pendingImageMeta = new Map();
+    const imageMetaWrites = new Map();
+    const pendingUploads = new Map();
+    const imageWork = new Set();
+    let caseWrites = Promise.resolve();
+    let savingAll = false;
+
+    function queueCaseWrite(write) {
+      const queued = caseWrites.then(write, write);
+      caseWrites = queued.catch(() => {});
+      return queued;
+    }
 
     function updateSyncIndicator(mode = 'idle', customText = '') {
       const ind = document.getElementById('saveIndicator');
@@ -1334,22 +1351,27 @@
         }));
         const cloudAdni = (json.adni || []).map(r => Object.assign(createEmptyAdniCase(), r, { isDemo: false }));
 
-        if (cloudHosp.length > 0 || cloudAdni.length > 0) {
-          state.hospital = cloudHosp;
-          state.adni = cloudAdni;
-          if (!state.hospital.some(r => r._uid === state.selectedHospitalUid)) {
-            state.selectedHospitalUid = state.hospital[0]?._uid || null;
+        function mergeCases(remote, local) {
+          const merged = new Map(remote.map(record => [record._uid, record]));
+          for (const record of local) {
+            if (record.isDemo) continue;
+            if (pendingCases.has(record._uid)) {
+              merged.set(record._uid, record);
+            } else if (merged.has(record._uid) && record.images?.some(image => image.dataUrl?.startsWith('data:image/'))) {
+              const remoteRecord = merged.get(record._uid);
+              remoteRecord.images = record.images;
+            }
           }
-          if (!state.adni.some(r => r._uid === state.selectedAdniUid)) {
-            state.selectedAdniUid = state.adni[0]?._uid || null;
-          }
+          return [...merged.values()];
+        }
+        const hospital = mergeCases(cloudHosp, state.hospital);
+        const adni = mergeCases(cloudAdni, state.adni);
+        if (hospital.length || adni.length || [...state.hospital, ...state.adni].some(record => !record.isDemo)) {
+          state.hospital = hospital;
+          state.adni = adni;
+          if (!hospital.some(r => r._uid === state.selectedHospitalUid)) state.selectedHospitalUid = hospital[0]?._uid || null;
+          if (!adni.some(r => r._uid === state.selectedAdniUid)) state.selectedAdniUid = adni[0]?._uid || null;
           saveLocalCacheOnly();
-        } else if (state.hospital.length === 0 && state.adni.length === 0) {
-          const demo = getDemoData();
-          state.hospital = demo.hospital;
-          state.adni = demo.adni;
-          state.selectedHospitalUid = state.hospital[0]?._uid || null;
-          state.selectedAdniUid = state.adni[0]?._uid || null;
         }
 
         updateSyncIndicator('idle', '已连接 Cloudflare D1 云端');
@@ -1365,69 +1387,71 @@
     }
 
     function scheduleCloudCaseSave(record, cohort = 'hospital', immediate = false) {
-      if (!state.cloud.enabled || !record || !record._uid) return;
-      if (record.isDemo) return; // 示例数据不主动污染云端，用户新建或导入后自动入库
+      if (!record?._uid || record.isDemo) return Promise.resolve(true);
+      pendingCases.set(record._uid, { record, cohort });
+      if (!state.cloud.enabled) return Promise.resolve(false);
+      clearTimeout(cloudSaveTimers[record._uid]);
+      if (immediate) return flushCases([record._uid]);
+      cloudSaveTimers[record._uid] = setTimeout(() => flushCases([record._uid]), 600);
+      return Promise.resolve(true);
+    }
 
-      const key = cohort + ':' + record._uid;
-      if (cloudSaveTimers[key]) clearTimeout(cloudSaveTimers[key]);
-
-      const doSave = async () => {
-        delete cloudSaveTimers[key];
-        state.cloud.syncing++;
-        updateSyncIndicator('syncing');
-        try {
-          const res = await fetch('/api/cases', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ record, cohort })
-          });
-          const json = await res.json();
-          if (!res.ok || !json.ok) throw new Error(json?.error || '保存失败');
-          state.cloud.lastSyncedAt = new Date();
-          state.cloud.lastError = null;
-          state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
-          if (state.cloud.syncing === 0) updateSyncIndicator('idle', '已实时同步至 D1 云端');
-        } catch (err) {
-          state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
-          updateSyncIndicator('error', '云端保存失败：' + (err.message || String(err)));
+    function flushCases(uids = [...pendingCases.keys()]) {
+      for (const uid of uids) {
+        clearTimeout(cloudSaveTimers[uid]);
+        delete cloudSaveTimers[uid];
+      }
+      return queueCaseWrite(async () => {
+        const entries = uids.map(uid => pendingCases.get(uid)).filter(Boolean);
+        if (!entries.length) return true;
+        if (!await cloudBatchSave(entries)) return false;
+        for (const entry of entries) {
+          if (pendingCases.get(entry.record._uid) === entry) pendingCases.delete(entry.record._uid);
         }
-      };
-
-      if (immediate) return doSave();
-      cloudSaveTimers[key] = setTimeout(doSave, 600);
-      return Promise.resolve();
+        saveLocalCacheOnly();
+        return true;
+      });
     }
 
     async function cloudBatchSave(items) {
-      if (!state.cloud.enabled || !items) return false;
-      const realItems = items.filter(it => it.record && !it.record.isDemo);
-      if (realItems.length === 0) return true;
+      if (!state.cloud.enabled) return false;
+      const batch = items.filter(({ record }) => record && !record.isDemo).map(({ record, cohort }) => {
+        const { images, _imageCount, _imagesLoaded, _imagesLoading, ...data } = record;
+        return { record: data, cohort };
+      });
+      if (!batch.length) return true;
       state.cloud.syncing++;
-      updateSyncIndicator('syncing', `正在同步 ${realItems.length} 条病例...`);
+      updateSyncIndicator('syncing', `正在同步 ${batch.length} 条病例...`);
       try {
-        const res = await fetch('/api/cases', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ batch: realItems })
-        });
-        const json = await res.json();
-        if (!res.ok || !json.ok) throw new Error(json?.error || '批量保存失败');
-        state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
-        if (state.cloud.syncing === 0) updateSyncIndicator('idle', '已实时同步至 D1 云端');
+        for (let start = 0; start < batch.length; start += 40) {
+          const chunk = batch.slice(start, start + 40);
+          const res = await fetch('/api/cases', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ batch: chunk })
+          });
+          const json = await res.json();
+          if (!res.ok || !json.ok || json.saved !== chunk.length) throw new Error(json?.error || '批量保存失败');
+        }
+        state.cloud.lastSyncedAt = new Date();
+        state.cloud.lastError = null;
+        if (state.cloud.syncing === 1 && !savingAll) updateSyncIndicator('idle', '病例已同步至 D1 云端');
         return true;
       } catch (err) {
-        state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
-        updateSyncIndicator('error', '云端批量同步失败：' + (err.message || String(err)));
-        showToast('云端批量同步失败：' + (err.message || ''), true);
+        state.cloud.lastError = err.message || '批量保存失败';
+        updateSyncIndicator('error', '云端病例保存失败，修改仍待同步');
         return false;
-      }
+      } finally { state.cloud.syncing--; }
     }
 
     async function cloudDeleteCase(uid) {
+      clearTimeout(cloudSaveTimers[uid]);
+      delete cloudSaveTimers[uid];
+      pendingCases.delete(uid);
+      for (const [id, entry] of pendingUploads) if (entry.caseUid === uid) pendingUploads.delete(id);
       if (!state.cloud.enabled || !uid) return;
-      try {
-        await fetch('/api/cases?uid=' + encodeURIComponent(uid), { method: 'DELETE' });
-      } catch (_) {}
+      return queueCaseWrite(async () => {
+        const response = await fetch('/api/cases?uid=' + encodeURIComponent(uid), { method: 'DELETE' });
+        if (!response.ok) showToast('云端删除失败，请刷新后重试', true);
+      }).catch(() => showToast('云端删除失败，请刷新后重试', true));
     }
 
     async function loadCaseImagesIfNeeded(pt) {
@@ -1442,7 +1466,9 @@
         const res = await fetch('/api/images?case_uid=' + encodeURIComponent(pt._uid), { cache: 'no-store' });
         const json = await res.json();
         if (res.ok && json.ok) {
-          pt.images = json.images || [];
+          const cloudImages = json.images || [];
+          const ids = new Set(cloudImages.map(image => image.id));
+          pt.images = [...(pt.images || []).filter(image => !ids.has(image.id) && image.dataUrl?.startsWith('data:image/')), ...cloudImages];
           pt._imageCount = pt.images.length;
           pt._imagesLoaded = true;
         }
@@ -1461,7 +1487,8 @@
     }
 
     async function cloudUploadImage(caseUid, imgObj) {
-      if (!state.cloud.enabled) return true;
+      pendingUploads.set(imgObj.id, { caseUid, image: imgObj });
+      if (!state.cloud.enabled) return false;
       state.cloud.syncing++;
       updateSyncIndicator('syncing', '正在上传影像至 R2...');
       try {
@@ -1484,7 +1511,10 @@
           showToast(json?.error || '影像上传云端失败', true);
           return false;
         }
-        if (state.cloud.syncing === 0) updateSyncIndicator('idle', '影像已同步至 R2 云端');
+        pendingUploads.delete(imgObj.id);
+        imgObj.dataUrl = `/api/images?file=${encodeURIComponent(imgObj.id)}`;
+        saveLocalCacheOnly();
+        if (state.cloud.syncing === 0 && !savingAll) updateSyncIndicator('idle', '影像已同步至 R2 云端');
         return true;
       } catch (e) {
         state.cloud.syncing = Math.max(0, state.cloud.syncing - 1);
@@ -1494,27 +1524,46 @@
       }
     }
 
-    function scheduleCloudImageMetaSave(imgObj) {
-      if (!state.cloud.enabled || !imgObj || !imgObj.id) return;
-      if (imgMetaTimers[imgObj.id]) clearTimeout(imgMetaTimers[imgObj.id]);
-      imgMetaTimers[imgObj.id] = setTimeout(async () => {
-        delete imgMetaTimers[imgObj.id];
+    function flushImageMeta(id) {
+      clearTimeout(imgMetaTimers[id]);
+      delete imgMetaTimers[id];
+      const previous = imageMetaWrites.get(id) || Promise.resolve();
+      const write = previous.then(async () => {
+        const item = pendingImageMeta.get(id);
+        if (!item) return true;
         try {
-          await fetch('/api/images', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              id: imgObj.id,
-              category: imgObj.category,
-              date: imgObj.date,
-              note: imgObj.note
-            })
+          const response = await fetch('/api/images', {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item)
           });
-        } catch (_) {}
+          if (!response.ok || !(await response.json()).ok) return false;
+          if (pendingImageMeta.get(id) === item) pendingImageMeta.delete(id);
+          saveLocalCacheOnly();
+          return true;
+        } catch { return false; }
+      }).finally(() => {
+        if (imageMetaWrites.get(id) === write) imageMetaWrites.delete(id);
+      });
+      imageMetaWrites.set(id, write);
+      return write;
+    }
+
+    function scheduleCloudImageMetaSave({ id, category, date, note }) {
+      if (!id) return;
+      pendingImageMeta.set(id, { id, category, date, note });
+      saveLocalCacheOnly();
+      clearTimeout(imgMetaTimers[id]);
+      if (!state.cloud.enabled) return;
+      imgMetaTimers[id] = setTimeout(() => {
+        const work = flushImageMeta(id);
+        imageWork.add(work);
+        work.finally(() => imageWork.delete(work));
       }, 500);
     }
 
     async function cloudDeleteImage(imgId) {
+      pendingUploads.delete(imgId);
+      pendingImageMeta.delete(imgId);
+      clearTimeout(imgMetaTimers[imgId]);
       if (!state.cloud.enabled || !imgId) return;
       try {
         await fetch('/api/images?id=' + encodeURIComponent(imgId), { method: 'DELETE' });
@@ -1537,6 +1586,17 @@
               csvd_reads: Array.isArray(r.csvd_reads) ? r.csvd_reads : []
             }));
             state.adni = parsed.adni.map(r => Object.assign(createEmptyAdniCase(), r));
+            const dirty = new Set(parsed.pendingCases || []);
+            for (const [cohort, records] of [['hospital', state.hospital], ['adni', state.adni]]) {
+              for (const record of records) {
+                if (dirty.has(record._uid)) pendingCases.set(record._uid, { record, cohort });
+                if (cohort !== 'hospital') continue;
+                for (const image of record.images || []) {
+                  if (!record.isDemo && image.dataUrl?.startsWith('data:image/')) pendingUploads.set(image.id, { caseUid: record._uid, image });
+                }
+              }
+            }
+            for (const image of parsed.pendingImageMeta || []) pendingImageMeta.set(image.id, image);
           }
         }
       } catch (e) { /* sandbox fallback */ }
@@ -1552,39 +1612,31 @@
 
     function saveLocalCacheOnly() {
       try {
-        // 云端模式下本地缓存仅存文本，不重复占满 localStorage 的 5MB 配额
-        const hospForCache = state.cloud.enabled
-          ? state.hospital.map(r => Object.assign({}, r, { images: [] }))
-          : state.hospital;
+        const hospForCache = state.hospital.map(record => ({ ...record,
+          images: (record.images || []).filter(image => image.dataUrl?.startsWith('data:image/'))
+        }));
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           hospital: hospForCache,
           adni: state.adni,
+          pendingCases: [...pendingCases.keys()],
+          pendingImageMeta: [...pendingImageMeta.values()],
           updatedAt: new Date().toISOString()
         }));
       } catch (e) {
-        if (!state.cloud.enabled) {
-          showToast('本地存储空间接近上限，请及时导出 JSON/Excel 备份并清理过大影像', true);
-        }
+        showToast('浏览器未能保存本地暂存，请保持页面打开并尝试保存到云端', true);
       }
     }
 
     function saveState(markDirty = true, targetRecord = null, cohort = null, immediate = false) {
       if (markDirty) state.hasUnsavedExport = true;
-      saveLocalCacheOnly();
-
-      if (state.cloud.enabled) {
-        const rec = targetRecord || (state.mainView === 'adni' ? getActiveAdni() : getActiveHospital());
-        const coh = cohort || (state.mainView === 'adni' ? 'adni' : 'hospital');
-        if (rec) {
-          if (rec.isDemo && markDirty) {
-            // 用户主动修改了示例病例，自动转为正式病例写入云端
-            rec.isDemo = false;
-          }
-          scheduleCloudCaseSave(rec, coh, immediate);
-        }
-      } else {
-        updateSyncIndicator('idle', '刚刚已本地保存');
+      const rec = targetRecord || (state.mainView === 'adni' ? getActiveAdni() : getActiveHospital());
+      const coh = cohort || (state.mainView === 'adni' ? 'adni' : 'hospital');
+      if (rec && markDirty) {
+        if (rec.isDemo && state.cloud.enabled) rec.isDemo = false;
+        scheduleCloudCaseSave(rec, coh, immediate);
       }
+      saveLocalCacheOnly();
+      if (!state.cloud.enabled) updateSyncIndicator('idle', '刚刚已本地保存');
 
       const dirtyEl = document.getElementById('exportDirtyBadge');
       if (dirtyEl) { dirtyEl.classList.toggle('hidden', !state.hasUnsavedExport); dirtyEl.classList.toggle('sm:inline-flex', state.hasUnsavedExport); }
@@ -1595,6 +1647,7 @@
       const rec = isAdni ? getActiveAdni() : getActiveHospital();
       if (!rec) return;
       if (rec.isDemo) rec.isDemo = false;
+      scheduleCloudCaseSave(rec, isAdni ? 'adni' : 'hospital');
       saveLocalCacheOnly();
       if (!state.cloud.enabled) {
         updateSyncIndicator('idle', '已保存到本设备（当前未连接云端）');
@@ -1602,11 +1655,44 @@
         return;
       }
       updateSyncIndicator('syncing', '正在保存到 Cloudflare D1...');
-      if (isAdni) await scheduleCloudCaseSave(rec, 'adni', true);
-      else await scheduleCloudCaseSave(rec, 'hospital', true);
-      if (state.cloud.syncing === 0 && state.cloud.lastError == null) {
-        updateSyncIndicator('idle', '已保存到 Cloudflare D1');
-        showToast('当前页面已保存并同步到云端');
+      const saved = await scheduleCloudCaseSave(rec, isAdni ? 'adni' : 'hospital', true);
+      if (saved) showToast('当前病例已保存并同步到云端');
+    }
+
+    async function saveAllToCloud() {
+      if (savingAll) return;
+      savingAll = true;
+      const button = document.getElementById('btnSaveAll');
+      button.disabled = true;
+      button.textContent = '保存中…';
+      updateSyncIndicator('syncing', '正在保存全部修改…');
+      try {
+        if (!state.cloud.enabled && !await loadFromCloud(true)) throw new Error('无法连接病例云端，请检查网络及登录状态');
+        await Promise.allSettled([...imageWork]);
+        if (!await flushCases()) throw new Error('病例尚未全部上传');
+        for (const { caseUid, image } of [...pendingUploads.values()]) {
+          if (!state.hospital.some(record => record._uid === caseUid)) throw new Error('有影像所属病例已不存在，请刷新并核对');
+          if (!await cloudUploadImage(caseUid, image)) throw new Error('部分影像尚未上传');
+        }
+        for (const id of [...pendingImageMeta.keys()]) {
+          if (!await flushImageMeta(id)) throw new Error('部分影像备注尚未上传');
+        }
+        const conflicts = await petScreening.sync();
+        if (conflicts) throw new Error('排除说明有冲突，请进入排除说明核对');
+        const screening = petScreening.read();
+        if (pendingCases.size || pendingUploads.size || pendingImageMeta.size || imageWork.size ||
+            Object.keys(screening.roster).length || Object.keys(screening.edits).length) {
+          throw new Error('保存期间有新修改，请再次点击保存全部');
+        }
+        updateSyncIndicator('idle', '全部修改已保存到云端');
+        showToast('全部修改已保存到云端');
+      } catch (err) {
+        updateSyncIndicator('error', '仍有修改待同步');
+        showToast(`保存未完成：${err.message}`, true);
+      } finally {
+        savingAll = false;
+        button.disabled = false;
+        button.textContent = '保存全部';
       }
     }
 
@@ -1618,7 +1704,7 @@
 
     // Warn before closing tab if user made edits without exporting
     window.addEventListener('beforeunload', (e) => {
-      if (state.hasUnsavedExport) {
+      if (state.hasUnsavedExport || savingAll || pendingCases.size || pendingUploads.size || pendingImageMeta.size) {
         e.preventDefault();
         e.returnValue = '您有尚未导出备份的新增/修改病例，确定离开吗？';
       }
@@ -2552,15 +2638,19 @@
       });
     }
 
-    async function compressAndAddImages(files) {
+    function compressAndAddImages(files) {
+      const work = addImages(files).catch(() => showToast('处理影像失败，请重新选择文件', true));
+      imageWork.add(work);
+      work.finally(() => imageWork.delete(work));
+    }
+
+    async function addImages(files) {
       const pt = getActiveHospital();
       if (!pt || !files || !files.length) return;
       pt.images = pt.images || [];
       pt._imagesLoaded = true;
-      if (pt.isDemo && state.cloud.enabled) {
-        pt.isDemo = false;
-        await scheduleCloudCaseSave(pt, 'hospital', true);
-      }
+      if (pt.isDemo && state.cloud.enabled) pt.isDemo = false;
+      if (state.cloud.enabled) await scheduleCloudCaseSave(pt, 'hospital', true);
 
       const fileArr = Array.from(files).filter(f => f.type.startsWith('image/'));
       if (!fileArr.length) { showToast('请选择图片格式文件', true); return; }
@@ -2578,6 +2668,8 @@
           };
           pt.images.unshift(imgObj);
           pt._imageCount = pt.images.length;
+          pendingUploads.set(imgObj.id, { caseUid: pt._uid, image: imgObj });
+          saveLocalCacheOnly();
           if (!state.cloud.enabled || await cloudUploadImage(pt._uid, imgObj)) okCount++;
         } catch (err) {
           showToast('部分图片处理失败', true);
@@ -3284,7 +3376,9 @@
               ...state.hospital.filter(r => !r.isDemo).map(record => ({ record, cohort: 'hospital' })),
               ...state.adni.filter(r => !r.isDemo).map(record => ({ record, cohort: 'adni' }))
             ];
-            cloudBatchSave(batch);
+            for (const item of batch) pendingCases.set(item.record._uid, item);
+            saveLocalCacheOnly();
+            flushCases();
           }
           renderAll();
           document.getElementById('modalSync').classList.add('hidden');
@@ -3402,7 +3496,9 @@
               ...state.hospital.filter(r => !r.isDemo).map(record => ({ record, cohort: 'hospital' })),
               ...state.adni.filter(r => !r.isDemo).map(record => ({ record, cohort: 'adni' }))
             ];
-            const casesSaved = await cloudBatchSave(batch);
+            for (const item of batch) pendingCases.set(item.record._uid, item);
+            saveLocalCacheOnly();
+            const casesSaved = await flushCases();
             let imagesSaved = true;
             if (casesSaved) {
               for (const { record } of batch.filter(item => item.cohort === 'hospital')) {
@@ -3966,18 +4062,9 @@
         if (state.activeModule === 'imaging') loadCaseImagesIfNeeded(getActiveHospital());
       });
 
-      document.getElementById('btnPushAllToCloud')?.addEventListener('click', async () => {
-        const batch = [
-          ...state.hospital.filter(r => !r.isDemo).map(record => ({ record, cohort: 'hospital' })),
-          ...state.adni.filter(r => !r.isDemo).map(record => ({ record, cohort: 'adni' }))
-        ];
-        if (batch.length === 0) {
-          showToast('当前没有需要推送的非示例病例', true);
-          return;
-        }
-        await cloudBatchSave(batch);
-        showToast(`已将 ${batch.length} 条病例同步至 Cloudflare D1 云端`);
-      });
+      for (const button of document.querySelectorAll('#btnSaveAll, #btnPushAllToCloud, [data-save-all]')) {
+        button.addEventListener('click', saveAllToCloud);
+      }
     }
 
     // =========================================================================

@@ -20,3 +20,14 @@ CREATE TABLE IF NOT EXISTS case_images (
 );
 
 CREATE INDEX IF NOT EXISTS idx_case_images_uid ON case_images(case_uid);
+
+CREATE TABLE IF NOT EXISTS pet_screening (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  caseNo TEXT NOT NULL,
+  examDate TEXT NOT NULL,
+  sex TEXT NOT NULL,
+  age TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  version TEXT NOT NULL DEFAULT ''
+);
